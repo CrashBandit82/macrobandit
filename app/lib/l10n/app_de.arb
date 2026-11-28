@@ -80,6 +80,14 @@
     }
   },
   "addMeal": "Mahlzeit eintragen",
+  "addMealForDay": "Für {date}",
+  "@addMealForDay": {
+    "placeholders": {
+      "date": {
+        "type": "String"
+      }
+    }
+  },
   "deleteLogConfirm": "Eintrag „{name}“ löschen?",
   "@deleteLogConfirm": {
     "placeholders": {
@@ -286,7 +294,7 @@
   "monthAvgProtein": "Ø Eiweiß/Tag",
   "monthAvgCarbs": "Ø Kohlenhydrate/Tag",
   "monthAvgFat": "Ø Fett/Tag",
-  "monthBest": "Bester Tag",
+  "monthBest": "Höchster Tag",
   "monthLowest": "Niedrigster Tag",
   "monthDaily": "Tagesverlauf",
   "monthGoalNotReached": "Ziel nicht erreicht",
@@ -296,7 +304,11 @@
   "weightStart": "Start",
   "weightTrend": "7 Tage",
   "weightSaved": "Gewicht gespeichert",
-  "weightChartTitle": "Verlauf (60 Tage)",
+  "weightChartTitle": "Verlauf",
+  "weightRange30": "30 Tage",
+  "weightRange90": "90 Tage",
+  "weightRangeYear": "1 Jahr",
+  "weightRangeAll": "Alle",
   "weightChartMin": "Mindestens 2 Einträge für den Verlauf",
   "weightEntries": "Einträge",
   "weightDeleteConfirm": "Eintrag vom {date} löschen?",

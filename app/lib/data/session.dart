@@ -39,6 +39,7 @@ class Session extends ChangeNotifier {
     try {
       final dir = await getApplicationSupportDirectory();
       _api = Api(await openAppDatabase(), filesDir: dir.path, loadBls: () => rootBundle.loadString('assets/bls.tsv'));
+      await moveTdeeInputs(_api!, _prefs);
       _user = await _api!.me();
     } on Object catch (e) {
       error = e;
@@ -61,6 +62,33 @@ class Session extends ChangeNotifier {
   }
 
   Future<void> reloadUser() async => updateUser(await api.me());
+}
+
+/// Up to 3.0.2 the TDEE calculator kept gender, age and height in the secure
+/// storage, outside the backup and "delete all". Moves them into the database
+/// (without overwriting values there) and removes the old copy only after
+/// that; on any error it tries again at the next start.
+Future<void> moveTdeeInputs(Api api, FlutterSecureStorage prefs) async {
+  const keys = ['tdee_gender', 'tdee_age', 'tdee_height'];
+  try {
+    final old = {for (final k in keys) k: await prefs.read(key: k)};
+    if (old.values.every((v) => v == null)) return;
+    if ((await api.tdeeInputs()).isEmpty) {
+      final gender = old['tdee_gender'];
+      await api.saveTdeeInputs(
+        TdeeInputs(
+          male: gender == null ? null : gender != 'female',
+          age: int.tryParse(old['tdee_age'] ?? ''),
+          heightCm: int.tryParse(old['tdee_height'] ?? ''),
+        ),
+      );
+    }
+    for (final k in keys) {
+      await prefs.delete(key: k);
+    }
+  } on Object {
+    // keep the old copy
+  }
 }
 
 class SessionScope extends InheritedNotifier<Session> {

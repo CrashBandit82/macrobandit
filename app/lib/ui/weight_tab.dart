@@ -1,7 +1,6 @@
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
-import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:intl/intl.dart' hide TextDirection;
 
 import '../core/nutrition.dart';
@@ -19,6 +18,9 @@ class WeightTab extends StatefulWidget {
 class _WeightTabState extends State<WeightTab> {
   WeightHistory? _history;
   Object? _error;
+
+  /// Days shown in the chart and list; 0 = all.
+  var _range = 90;
   final _weight = TextEditingController();
   var _busy = false;
 
@@ -37,7 +39,7 @@ class _WeightTabState extends State<WeightTab> {
   Future<void> _load() async {
     setState(() => _error = null);
     try {
-      final h = await context.api.weightHistory();
+      final h = await context.api.weightHistory(days: _range == 0 ? null : _range);
       if (!mounted) return;
       setState(() => _history = h);
       if (h.latest != null && _weight.text.isEmpty) _weight.text = fmtNum(context, h.latest!);
@@ -145,6 +147,24 @@ class _WeightTabState extends State<WeightTab> {
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
                             Text(t.weightChartTitle, style: context.tt.titleSmall),
+                            const SizedBox(height: 10),
+                            SizedBox(
+                              width: double.infinity,
+                              child: SegmentedButton<int>(
+                                segments: [
+                                  segment(30, t.weightRange30),
+                                  segment(90, t.weightRange90),
+                                  segment(365, t.weightRangeYear),
+                                  segment(0, t.weightRangeAll),
+                                ],
+                                selected: {_range},
+                                showSelectedIcon: false,
+                                onSelectionChanged: (s) {
+                                  setState(() => _range = s.first);
+                                  _load();
+                                },
+                              ),
+                            ),
                             const SizedBox(height: 12),
                             if (h.entries.length < 2)
                               SizedBox(
@@ -164,7 +184,10 @@ class _WeightTabState extends State<WeightTab> {
                                   child: CustomPaint(
                                     painter: _WeightChart(
                                       h.entries,
-                                      DateFormat.Md(locale),
+                                      // with the year once the range spans more than one
+                                      h.entries.first.date.year == h.entries.last.date.year
+                                          ? DateFormat.Md(locale)
+                                          : DateFormat.yMd(locale),
                                       (v) => fmtNum(context, v),
                                       context.c,
                                     ),
@@ -350,7 +373,6 @@ class _TdeeCard extends StatefulWidget {
 }
 
 class _TdeeCardState extends State<_TdeeCard> {
-  static const _storage = FlutterSecureStorage();
   var _open = false;
   var _male = true;
   final _age = TextEditingController();
@@ -367,16 +389,14 @@ class _TdeeCardState extends State<_TdeeCard> {
   }
 
   Future<void> _restore() async {
-    final g = await _storage.read(key: 'tdee_gender');
-    final a = await _storage.read(key: 'tdee_age');
-    final h = await _storage.read(key: 'tdee_height');
-    if (!mounted) return;
-    final kg = (await context.api.weightHistory()).latest;
+    final api = context.api;
+    final saved = await api.tdeeInputs();
+    final kg = (await api.weightHistory()).latest;
     if (!mounted) return;
     setState(() {
-      _male = g != 'female';
-      _age.text = a ?? '';
-      _height.text = h ?? '';
+      _male = saved.male ?? true;
+      _age.text = saved.age?.toString() ?? '';
+      _height.text = saved.heightCm?.toString() ?? '';
       if (kg != null && _weight.text.isEmpty) _weight.text = fmtNum(context, kg);
     });
   }
@@ -401,10 +421,7 @@ class _TdeeCardState extends State<_TdeeCard> {
       return;
     }
     setState(() => _result = r);
-    final gender = _male ? 'male' : 'female';
-    await _storage.write(key: 'tdee_gender', value: gender);
-    await _storage.write(key: 'tdee_age', value: '$age');
-    await _storage.write(key: 'tdee_height', value: '$height');
+    await context.api.saveTdeeInputs(TdeeInputs(male: _male, age: age, heightCm: height));
   }
 
   Future<void> _apply() async {

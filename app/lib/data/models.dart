@@ -160,12 +160,17 @@ class WeeklyStats {
 }
 
 class MonthDay {
-  MonthDay(this.label, this.kcal, this.goalReached);
+  MonthDay(this.label, this.kcal, this.goalReached, {this.over = false});
 
   /// "dd.mm."
   final String label;
   final double kcal;
+
+  /// 100–105 % of the calorie goal.
   final bool goalReached;
+
+  /// More than 105 % of the calorie goal.
+  final bool over;
 }
 
 class MonthlyStats {
@@ -211,6 +216,16 @@ class WeightEntry {
   final int id;
   final double kg;
   final DateTime date;
+}
+
+/// Remembered inputs of the TDEE calculator; null = not entered yet.
+class TdeeInputs {
+  const TdeeInputs({this.male, this.age, this.heightCm});
+
+  final bool? male;
+  final int? age, heightCm;
+
+  bool get isEmpty => male == null && age == null && heightCm == null;
 }
 
 class WeightHistory {

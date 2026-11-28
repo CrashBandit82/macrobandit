@@ -102,6 +102,24 @@ void main() {
     expect(mo.daily.single.label, '${now.day.toString().padLeft(2, '0')}.${now.month.toString().padLeft(2, '0')}.');
   });
 
+  test('month: goal reached only at 100–105 %, above is over', () async {
+    final m = await milk(); // 64 kcal / 100 g, goal 2000
+    final now = DateTime.now();
+    Future<MonthlyStats> month() => api.monthly(now.year, now.month);
+
+    await api.addLog(m.id, 3000); // 1920 kcal = 96 %
+    var mo = await month();
+    expect((mo.goalDays, mo.daily.single.goalReached, mo.daily.single.over), (0, false, false));
+
+    await api.addLog(m.id, 200); // 2048 kcal = 102 %
+    mo = await month();
+    expect((mo.goalDays, mo.daily.single.goalReached, mo.daily.single.over), (1, true, false));
+
+    await api.addLog(m.id, 900); // 2624 kcal = 131 %
+    mo = await month();
+    expect((mo.goalDays, mo.daily.single.goalReached, mo.daily.single.over), (0, false, true));
+  });
+
   test('templates: save, list, apply as one entry, edit', () async {
     final m = await milk();
     final oats = await api.createFood({'name': 'Hafer', 'calories_per_100g': 370});
@@ -128,6 +146,58 @@ void main() {
     expect(h.entries.single.kg, 80.1);
     expect(h.latest, 80.1);
     expect(h.trend, isNull);
+  });
+
+  test('earlier days: log food and template, edit and delete there', () async {
+    final m = await milk();
+    final n = DateTime.now();
+    final yesterday = DateTime(n.year, n.month, n.day - 1);
+    await api.addLog(m.id, 100, day: yesterday);
+    await api.saveTemplate(null, 'T', [(m.id, 50)]);
+    await api.applyTemplate((await api.templates()).single.id, day: yesterday);
+    expect(await api.logs(null), isEmpty);
+    final logs = await api.logs(yesterday);
+    expect([for (final l in logs) l.kcal], [64, 32]);
+    await api.updateLogAmount(logs.first.id, 200);
+    expect((await api.totals(yesterday)).kcal, 160);
+    await api.deleteLog(logs.first.id);
+    expect((await api.logs(yesterday)).single.foodName, '📋 T');
+  });
+
+  test('amount change scales the stored values: templates, deleted and changed foods', () async {
+    final m = await milk(); // 64 kcal, 3.4 g protein per 100 g
+    await api.addLog(m.id, 100);
+    await api.saveTemplate(null, 'T', [(m.id, 100)]);
+    await api.applyTemplate((await api.templates()).single.id);
+    await api.updateFood(m.id, {'name': 'Milch', 'calories_per_100g': 999});
+    var logs = await api.logs(null);
+    await api.updateLogAmount(logs[0].id, 150); // food changed since: old values count
+    await api.updateLogAmount(logs[1].id, 50); // template entry
+    logs = await api.logs(null);
+    expect([for (final l in logs) (l.grams, l.kcal, l.protein)], [(150, 96, 5.1), (50, 32, 1.7)]);
+
+    await api.deleteFood(m.id);
+    await api.updateLogAmount(logs[0].id, 300); // food deleted
+    expect((await api.logs(null)).first.kcal, 192);
+  });
+
+  test('weight history: range of days or everything', () async {
+    final db = prepare(sqlite3.openInMemory());
+    final a = Api(db, filesDir: dir.path, loadBls: () async => '');
+    final n = DateTime.now();
+    String day(int back) {
+      final d = DateTime(n.year, n.month, n.day - back);
+      return '${d.year}-${d.month.toString().padLeft(2, '0')}-${d.day.toString().padLeft(2, '0')}';
+    }
+
+    for (final (back, kg) in [(400, 90.0), (100, 85.0), (20, 82.0)]) {
+      db.execute('INSERT INTO weights (day, kg) VALUES (?, ?)', [day(back), kg]);
+    }
+    await a.logWeight(80);
+    expect([for (final e in (await a.weightHistory(days: 30)).entries) e.kg], [82, 80]);
+    expect((await a.weightHistory(days: 365)).start, 85);
+    final all = await a.weightHistory();
+    expect((all.entries.length, all.start, all.latest), (4, 90, 80));
   });
 
   test('BLS search and copy into own foods', () async {
@@ -161,6 +231,7 @@ void main() {
     await api.saveTemplate(null, 'T', [(m.id, 50)]);
     await api.logWeight(75);
     await api.changeUsername('Geri');
+    await api.saveTdeeInputs(const TdeeInputs(male: false, age: 44, heightCm: 170));
     final backup = await api.exportBackup();
     expect(api.checkBackup(backup), isNotNull);
 
@@ -172,6 +243,8 @@ void main() {
     expect((await other.templates()).single.items.single.grams, 50);
     expect((await other.weightHistory()).latest, 75);
     expect((await other.me()).username, 'Geri');
+    final tdee = await other.tdeeInputs();
+    expect((tdee.male, tdee.age, tdee.heightCm), (false, 44, 170));
 
     expect(() => other.checkBackup(utf8.encode('{"format": "x"}')), throwsA(isA<ApiException>()));
     expect(() => other.importBackup(utf8.encode('kaputt')), throwsA(isA<ApiException>()));
@@ -183,8 +256,10 @@ void main() {
     await api.addLog(m.id, 10);
     final csv = utf8.decode(await api.exportCsv());
     expect(csv, contains('"\'=Formel, ""x"""'));
+    await api.saveTdeeInputs(const TdeeInputs(male: true, age: 30, heightCm: 180));
     await api.deleteAllData();
     expect(await api.foods(), isEmpty);
+    expect((await api.tdeeInputs()).isEmpty, isTrue);
     expect((await api.me()).goals.kcal, 2000);
   });
 }

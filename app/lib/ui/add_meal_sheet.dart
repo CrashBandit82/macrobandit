@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:intl/intl.dart';
 
 import '../core/nutrition.dart';
 import '../data/models.dart';
@@ -30,10 +31,13 @@ class Pick {
 
 /// Bottom sheet "Mahlzeit eintragen". Pops true after something was logged.
 class AddMealSheet extends StatefulWidget {
-  const AddMealSheet({super.key, this.initialPick, this.startCustom = false});
+  const AddMealSheet({super.key, this.initialPick, this.startCustom = false, this.day});
 
   final Pick? initialPick;
   final bool startCustom;
+
+  /// Diary day to log to; null = today.
+  final DateTime? day;
 
   @override
   State<AddMealSheet> createState() => _AddMealSheetState();
@@ -160,7 +164,7 @@ class _AddMealSheetState extends State<AddMealSheet> {
           pick.n is RefFood ? (pick.n as RefFood).toCreateJson() : (pick.n as Food).toCreateJson(),
         )).id,
       };
-      await api.addLog(foodId, grams);
+      await api.addLog(foodId, grams, day: widget.day);
       if (!mounted) return;
       showMsg(context, t.itemAdded(pick.n.name));
       Navigator.pop(context, true);
@@ -190,7 +194,7 @@ class _AddMealSheetState extends State<AddMealSheet> {
         'fat_per_100g': per100(_cFat),
         'fiber_per_100g': per100(_cFiber),
       });
-      await api.addLog(food.id, grams);
+      await api.addLog(food.id, grams, day: widget.day);
       if (!mounted) return;
       showMsg(context, t.mealLogged);
       Navigator.pop(context, true);
@@ -219,6 +223,15 @@ class _AddMealSheetState extends State<AddMealSheet> {
         slivers: [
           box([
             Text(t.addMeal, style: context.tt.titleLarge),
+            if (widget.day != null) ...[
+              const SizedBox(height: 2),
+              Text(
+                t.addMealForDay(
+                  DateFormat.MMMMEEEEd(Localizations.localeOf(context).toLanguageTag()).format(widget.day!),
+                ),
+                style: context.tt.bodyMedium!.copyWith(color: context.c.accent, fontWeight: FontWeight.w600),
+              ),
+            ],
             const SizedBox(height: 14),
             if (_pick == null) ...[
               SegmentedButton<_Tab>(
@@ -243,7 +256,7 @@ class _AddMealSheetState extends State<AddMealSheet> {
                 box([_customView(context)]),
               ],
               _Tab.templates => [
-                box([TemplatesPanel(onApplied: () => Navigator.pop(context, true))]),
+                box([TemplatesPanel(day: widget.day, onApplied: () => Navigator.pop(context, true))]),
               ],
             },
           const SliverPadding(padding: EdgeInsets.only(bottom: 24)),

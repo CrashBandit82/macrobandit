@@ -186,30 +186,29 @@ class Api {
   Future<List<LogEntry>> logs(DateTime? day) async =>
       _db.select('SELECT * FROM logs WHERE day = ? ORDER BY id', [_date(day ?? _today)]).map(_log).toList();
 
-  /// Logs always go to today.
-  Future<void> addLog(int foodId, double grams) async {
+  /// [day] null = today; earlier days can be filled in later.
+  Future<void> addLog(int foodId, double grams, {DateTime? day}) async {
     final food = _food(foodId);
     final m = _macros(food, grams);
     _db.execute(
       'INSERT INTO logs (day, food_id, food_name, grams, kcal, protein, carbs, fat, fiber) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)',
-      [_date(_today), food.id, food.name, grams, m['kcal'], m['protein'], m['carbs'], m['fat'], m['fiber']],
+      [_date(day ?? _today), food.id, food.name, grams, m['kcal'], m['protein'], m['carbs'], m['fat'], m['fiber']],
     );
     _db.execute('UPDATE foods SET use_count = use_count + 1 WHERE id = ?', [food.id]);
   }
 
-  /// New amount for an entry of a food; keeps the day of the entry.
+  /// New amount for an entry; keeps its day. The stored values scale with the
+  /// amount, so this works for template entries and deleted foods too, and a
+  /// later change of the food does not alter old entries.
   Future<void> updateLogAmount(int id, double grams) async {
-    final r = _db.select('SELECT food_id FROM logs WHERE id = ?', [id]);
-    final foodId = r.isEmpty ? null : r.first['food_id'] as int?;
-    if (foodId == null) throw ApiException(404, null);
-    final m = _macros(_food(foodId), grams);
+    final r = _db.select('SELECT * FROM logs WHERE id = ?', [id]);
+    if (r.isEmpty) throw ApiException(404, null);
+    final old = _log(r.first);
+    if (old.grams <= 0) throw ApiException(422, null);
+    final f = grams / old.grams;
     _db.execute('UPDATE logs SET grams = ?, kcal = ?, protein = ?, carbs = ?, fat = ?, fiber = ? WHERE id = ?', [
       grams,
-      m['kcal'],
-      m['protein'],
-      m['carbs'],
-      m['fat'],
-      m['fiber'],
+      for (final v in [old.kcal, old.protein, old.carbs, old.fat, old.fiber]) _round(v * f, 2),
       id,
     ]);
   }
@@ -250,6 +249,9 @@ class Api {
     final rows = totals.entries.toList();
     final n = rows.length;
     double avg(String k) => n == 0 ? 0 : rows.fold(0.0, (a, r) => a + r.value[k]!) / n;
+    // same bands as the week's colors: 100–105 % reached, above that over
+    bool reached(double kcal) => kcal >= goal && kcal <= goal * 1.05;
+    bool over(double kcal) => kcal > goal * 1.05;
     MonthDay? pick(bool best) {
       if (n == 0) return null;
       var r = rows.first;
@@ -266,10 +268,13 @@ class Api {
       avgProtein: _round(avg('p')),
       avgCarbs: _round(avg('c')),
       avgFat: _round(avg('f')),
-      goalDays: rows.where((r) => r.value['k']! >= goal).length,
+      goalDays: rows.where((r) => reached(r.value['k']!)).length,
       best: pick(true),
       worst: pick(false),
-      daily: [for (final r in rows) MonthDay(label(r.key), _round(r.value['k']!, 0), r.value['k']! >= goal)],
+      daily: [
+        for (final r in rows)
+          MonthDay(label(r.key), _round(r.value['k']!, 0), reached(r.value['k']!), over: over(r.value['k']!)),
+      ],
     );
   }
 
@@ -494,8 +499,8 @@ class Api {
     });
   }
 
-  /// One diary entry with the template's name and summed values.
-  Future<void> applyTemplate(int id) async {
+  /// One diary entry with the template's name and summed values; [day] null = today.
+  Future<void> applyTemplate(int id, {DateTime? day}) async {
     final t = _db.select('SELECT name FROM templates WHERE id = ?', [id]);
     if (t.isEmpty) throw ApiException(404, null);
     final sum = {'kcal': 0.0, 'protein': 0.0, 'carbs': 0.0, 'fat': 0.0, 'fiber': 0.0};
@@ -511,7 +516,7 @@ class Api {
       _db.execute(
         'INSERT INTO logs (day, food_id, food_name, grams, kcal, protein, carbs, fat, fiber) VALUES (?, NULL, ?, ?, ?, ?, ?, ?, ?)',
         [
-          _date(_today),
+          _date(day ?? _today),
           '📋 ${t.first['name']}',
           _round(grams),
           for (final k in ['kcal', 'protein', 'carbs', 'fat', 'fiber']) _round(sum[k]!),
@@ -524,10 +529,11 @@ class Api {
 
   // ── Weight ─────────────────────────────────────────────────────────────
 
-  Future<WeightHistory> weightHistory({int days = 60}) async {
+  /// The last [days] days; null = all entries.
+  Future<WeightHistory> weightHistory({int? days}) async {
     final entries = [
       for (final r in _db.select('SELECT * FROM weights WHERE day >= ? ORDER BY day', [
-        _date(_today.subtract(Duration(days: days))),
+        days == null ? '' : _date(_today.subtract(Duration(days: days))),
       ]))
         WeightEntry(r['id'] as int, _dn(r['kg'])!, _day(r['day'] as String)),
     ];
@@ -551,6 +557,24 @@ class Api {
   );
 
   Future<void> deleteWeight(int id) async => _db.execute('DELETE FROM weights WHERE id = ?', [id]);
+
+  // ── TDEE calculator ────────────────────────────────────────────────────
+
+  /// In the settings table, so backup and "delete all" include them.
+  Future<TdeeInputs> tdeeInputs() async {
+    final gender = _setting('tdee_gender');
+    return TdeeInputs(
+      male: gender == null ? null : gender != 'female',
+      age: int.tryParse(_setting('tdee_age') ?? ''),
+      heightCm: int.tryParse(_setting('tdee_height') ?? ''),
+    );
+  }
+
+  Future<void> saveTdeeInputs(TdeeInputs i) async => _transaction(() {
+    _setSetting('tdee_gender', i.male == null ? null : (i.male! ? 'male' : 'female'));
+    _setSetting('tdee_age', i.age?.toString());
+    _setSetting('tdee_height', i.heightCm?.toString());
+  });
 
   // ── Export / backup ────────────────────────────────────────────────────
 

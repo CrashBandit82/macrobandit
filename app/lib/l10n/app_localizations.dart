@@ -320,6 +320,12 @@ abstract class AppLocalizations {
   /// **'Mahlzeit eintragen'**
   String get addMeal;
 
+  /// No description provided for @addMealForDay.
+  ///
+  /// In de, this message translates to:
+  /// **'Für {date}'**
+  String addMealForDay(String date);
+
   /// No description provided for @deleteLogConfirm.
   ///
   /// In de, this message translates to:
@@ -809,7 +815,7 @@ abstract class AppLocalizations {
   /// No description provided for @monthBest.
   ///
   /// In de, this message translates to:
-  /// **'Bester Tag'**
+  /// **'Höchster Tag'**
   String get monthBest;
 
   /// No description provided for @monthLowest.
@@ -869,8 +875,32 @@ abstract class AppLocalizations {
   /// No description provided for @weightChartTitle.
   ///
   /// In de, this message translates to:
-  /// **'Verlauf (60 Tage)'**
+  /// **'Verlauf'**
   String get weightChartTitle;
+
+  /// No description provided for @weightRange30.
+  ///
+  /// In de, this message translates to:
+  /// **'30 Tage'**
+  String get weightRange30;
+
+  /// No description provided for @weightRange90.
+  ///
+  /// In de, this message translates to:
+  /// **'90 Tage'**
+  String get weightRange90;
+
+  /// No description provided for @weightRangeYear.
+  ///
+  /// In de, this message translates to:
+  /// **'1 Jahr'**
+  String get weightRangeYear;
+
+  /// No description provided for @weightRangeAll.
+  ///
+  /// In de, this message translates to:
+  /// **'Alle'**
+  String get weightRangeAll;
 
   /// No description provided for @weightChartMin.
   ///

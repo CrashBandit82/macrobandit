@@ -22,9 +22,13 @@ class NutritionTab extends StatefulWidget {
   State<NutritionTab> createState() => _NutritionTabState();
 }
 
-class _NutritionTabState extends State<NutritionTab> {
+class _NutritionTabState extends State<NutritionTab> with WidgetsBindingObserver {
   /// null = today.
   DateTime? _day;
+
+  /// Calendar day of the last load: back in the app on a later day, today's
+  /// numbers and the week/month reload.
+  DateTime? _loadedOn;
   DailyTotals? _totals;
   List<LogEntry> _logs = const [];
   Object? _error;
@@ -37,10 +41,23 @@ class _NutritionTabState extends State<NutritionTab> {
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
     _load();
   }
 
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    super.dispose();
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed && _loadedOn != _today) _changed();
+  }
+
   Future<void> _load() async {
+    _loadedOn = _today;
     setState(() {
       _loading = true;
       _error = null;
@@ -87,7 +104,10 @@ class _NutritionTabState extends State<NutritionTab> {
   }
 
   Future<void> _openAddMeal({Pick? pick, bool custom = false}) async {
-    final logged = await showSheet<bool>(context, (_) => AddMealSheet(initialPick: pick, startCustom: custom));
+    final logged = await showSheet<bool>(
+      context,
+      (_) => AddMealSheet(initialPick: pick, startCustom: custom, day: _day),
+    );
     if (logged == true) _changed();
   }
 
@@ -162,14 +182,12 @@ class _NutritionTabState extends State<NutritionTab> {
     final user = SessionScope.of(context).user;
     final isToday = _day == null;
     return Scaffold(
-      floatingActionButton: isToday
-          ? FloatingActionButton.extended(
-              onPressed: _openAddMeal,
-              backgroundColor: Palette.userGradient(user.id).colors.first,
-              icon: const Icon(Icons.add),
-              label: Text(t.addMeal, style: context.tt.labelLarge!.copyWith(color: Colors.white)),
-            )
-          : null,
+      floatingActionButton: FloatingActionButton.extended(
+        onPressed: _openAddMeal,
+        backgroundColor: Palette.userGradient(user.id).colors.first,
+        icon: const Icon(Icons.add),
+        label: Text(t.addMeal, style: context.tt.labelLarge!.copyWith(color: Colors.white)),
+      ),
       body: SafeArea(
         child: RefreshIndicator(
           onRefresh: () async => _changed(),
@@ -216,42 +234,40 @@ class _NutritionTabState extends State<NutritionTab> {
                     ),
                     const SizedBox(height: 10),
                     if (_showMonth)
-                      MonthlyCard(key: ValueKey('m$_revision'))
+                      MonthlyCard(key: ValueKey('m$_revision-${user.goals.kcal}'))
                     else
                       WeeklyCard(key: ValueKey('w$_revision-${user.goals.kcal}'), calorieGoal: user.goals.kcal),
                     const SizedBox(height: 24),
-                    if (isToday) ...[
-                      Row(
-                        children: [
-                          Expanded(
-                            child: OutlinedButton.icon(
-                              icon: const Icon(Icons.inventory_2_outlined, size: 18),
-                              label: Text(t.foodDatabase),
-                              onPressed: () async {
-                                await Navigator.push<void>(
-                                  context,
-                                  MaterialPageRoute(builder: (_) => const FoodsScreen()),
-                                );
-                                _changed();
-                              },
-                            ),
+                    Row(
+                      children: [
+                        Expanded(
+                          child: OutlinedButton.icon(
+                            icon: const Icon(Icons.inventory_2_outlined, size: 18),
+                            label: Text(t.foodDatabase),
+                            onPressed: () async {
+                              await Navigator.push<void>(
+                                context,
+                                MaterialPageRoute(builder: (_) => const FoodsScreen()),
+                              );
+                              _changed();
+                            },
                           ),
-                          const SizedBox(width: 10),
-                          Expanded(
-                            child: FilledButton.icon(
-                              style: FilledButton.styleFrom(
-                                backgroundColor: c.carbs,
-                                foregroundColor: const Color(0xFF020617),
-                              ),
-                              icon: const Icon(Icons.qr_code_scanner, size: 18),
-                              label: FittedBox(fit: BoxFit.scaleDown, child: Text(t.scanBarcode, maxLines: 1)),
-                              onPressed: _scan,
+                        ),
+                        const SizedBox(width: 10),
+                        Expanded(
+                          child: FilledButton.icon(
+                            style: FilledButton.styleFrom(
+                              backgroundColor: c.carbs,
+                              foregroundColor: const Color(0xFF020617),
                             ),
+                            icon: const Icon(Icons.qr_code_scanner, size: 18),
+                            label: FittedBox(fit: BoxFit.scaleDown, child: Text(t.scanBarcode, maxLines: 1)),
+                            onPressed: _scan,
                           ),
-                        ],
-                      ),
-                      const SizedBox(height: 28),
-                    ],
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 28),
                     Row(
                       crossAxisAlignment: CrossAxisAlignment.baseline,
                       textBaseline: TextBaseline.alphabetic,
@@ -288,8 +304,8 @@ class _NutritionTabState extends State<NutritionTab> {
                               if (i > 0) const Divider(),
                               _LogTile(
                                 log: log,
-                                onEdit: isToday && log.foodId != null ? () => _editLog(log) : null,
-                                onDelete: isToday ? () => _deleteLog(log) : null,
+                                onEdit: log.grams > 0 ? () => _editLog(log) : null,
+                                onDelete: () => _deleteLog(log),
                               ),
                             ],
                           ],

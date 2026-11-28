@@ -137,6 +137,11 @@ class AppLocalizationsDe extends AppLocalizations {
   String get addMeal => 'Mahlzeit eintragen';
 
   @override
+  String addMealForDay(String date) {
+    return 'Für $date';
+  }
+
+  @override
   String deleteLogConfirm(String name) {
     return 'Eintrag „$name“ löschen?';
   }
@@ -415,7 +420,7 @@ class AppLocalizationsDe extends AppLocalizations {
   String get monthAvgFat => 'Ø Fett/Tag';
 
   @override
-  String get monthBest => 'Bester Tag';
+  String get monthBest => 'Höchster Tag';
 
   @override
   String get monthLowest => 'Niedrigster Tag';
@@ -445,7 +450,19 @@ class AppLocalizationsDe extends AppLocalizations {
   String get weightSaved => 'Gewicht gespeichert';
 
   @override
-  String get weightChartTitle => 'Verlauf (60 Tage)';
+  String get weightChartTitle => 'Verlauf';
+
+  @override
+  String get weightRange30 => '30 Tage';
+
+  @override
+  String get weightRange90 => '90 Tage';
+
+  @override
+  String get weightRangeYear => '1 Jahr';
+
+  @override
+  String get weightRangeAll => 'Alle';
 
   @override
   String get weightChartMin => 'Mindestens 2 Einträge für den Verlauf';

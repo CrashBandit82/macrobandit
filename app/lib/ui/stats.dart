@@ -337,7 +337,7 @@ class _MonthlyCardState extends State<MonthlyCard> {
                             alignment: Alignment.bottomCenter,
                             child: Container(
                               decoration: BoxDecoration(
-                                color: d.goalReached ? c.primary : c.idle,
+                                color: d.over ? kcalRed : (d.goalReached ? c.primary : c.idle),
                                 borderRadius: BorderRadius.circular(2),
                               ),
                             ),
@@ -353,7 +353,11 @@ class _MonthlyCardState extends State<MonthlyCard> {
           Wrap(
             spacing: 12,
             runSpacing: 4,
-            children: [_legend(context, c.primary, t.monthGoalDays), _legend(context, c.idle, t.monthGoalNotReached)],
+            children: [
+              _legend(context, c.primary, t.monthGoalDays),
+              _legend(context, kcalRed, t.weekOver),
+              _legend(context, c.idle, t.monthGoalNotReached),
+            ],
           ),
         ],
       ),
