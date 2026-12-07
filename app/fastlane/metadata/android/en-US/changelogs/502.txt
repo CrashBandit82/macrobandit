@@ -1,0 +1,1 @@
+Fixes: going back day by day no longer skips the Sunday of the daylight saving change at the end of March. A product from the online search is no longer saved again under "My foods" each time it is picked. Daily goals must be whole numbers of 1 or more ("0.4" was saved as 0). The online results stay when only the cursor moves in the search field.

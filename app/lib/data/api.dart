@@ -6,6 +6,7 @@ import 'dart:typed_data';
 import 'package:http/http.dart' as http;
 import 'package:sqlite3/sqlite3.dart';
 
+import '../core/days.dart';
 import 'bls.dart';
 import 'db.dart';
 import 'models.dart';
@@ -227,7 +228,7 @@ class Api {
 
   /// Monday to Sunday of the current week.
   Future<WeeklyStats> weekly(int calorieGoal) async {
-    final start = _today.subtract(Duration(days: _today.weekday - 1));
+    final start = addDays(_today, 1 - _today.weekday);
     final days = [for (var i = 0; i < 7; i++) DateTime(start.year, start.month, start.day + i)];
     final totals = _dayTotals(days.first, days.last);
     final kcal = [for (final d in days) _round(totals[_date(d)]?['k'] ?? 0)];
@@ -375,7 +376,13 @@ class Api {
     );
   }
 
-  Future<Food> saveBarcodeFood(String code, Map<String, dynamic> data) => createFood(data, barcode: code);
+  /// Saves an Open Food Facts product as own food, or reuses the one saved
+  /// earlier with that barcode (picked again from the online search).
+  Future<Food> saveBarcodeFood(String code, Map<String, dynamic> data) async {
+    final own = _db.select('SELECT id FROM foods WHERE barcode = ? ORDER BY id DESC LIMIT 1', [code]);
+    if (own.isNotEmpty) return _food(own.first['id'] as int);
+    return createFood(data, barcode: code);
+  }
 
   Future<List<RefFood>> referenceFoods(String q) async => (await bls).search(q);
 
@@ -533,12 +540,12 @@ class Api {
   Future<WeightHistory> weightHistory({int? days}) async {
     final entries = [
       for (final r in _db.select('SELECT * FROM weights WHERE day >= ? ORDER BY day', [
-        days == null ? '' : _date(_today.subtract(Duration(days: days))),
+        days == null ? '' : _date(addDays(_today, -days)),
       ]))
         WeightEntry(r['id'] as int, _dn(r['kg'])!, _day(r['day'] as String)),
     ];
     double? trend;
-    final weekAgo = _today.subtract(const Duration(days: 7));
+    final weekAgo = addDays(_today, -7);
     final recent = entries.where((e) => !e.date.isBefore(weekAgo)).toList();
     final older = entries.where((e) => e.date.isBefore(weekAgo)).toList();
     if (recent.isNotEmpty && older.isNotEmpty) trend = _round(recent.last.kg - older.last.kg);

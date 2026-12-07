@@ -225,6 +225,14 @@ void main() {
     expect(() => api.barcode('abc'), throwsA(isA<ApiException>()));
   });
 
+  test('product from the online search picked twice: one own food', () async {
+    final data = {'name': 'Skyr', 'calories_per_100g': 63};
+    final first = await api.saveBarcodeFood('4000000000009', data);
+    final again = await api.saveBarcodeFood('4000000000009', data);
+    expect(again.id, first.id);
+    expect(await api.foods('skyr'), hasLength(1));
+  });
+
   test('backup round trip replaces all data', () async {
     final m = await milk();
     await api.addLog(m.id, 100);

@@ -590,6 +590,12 @@ abstract class AppLocalizations {
   /// **'Bitte eine Zahl über 0 eingeben'**
   String get invalidNumber;
 
+  /// No description provided for @invalidWholeNumber.
+  ///
+  /// In de, this message translates to:
+  /// **'Bitte eine ganze Zahl ab 1 eingeben'**
+  String get invalidWholeNumber;
+
   /// No description provided for @foodDbTitle.
   ///
   /// In de, this message translates to:

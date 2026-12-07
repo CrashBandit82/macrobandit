@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 
+import '../core/days.dart';
 import '../core/nutrition.dart';
 import '../data/api.dart';
 import '../data/models.dart';
@@ -88,7 +89,7 @@ class _NutritionTabState extends State<NutritionTab> with WidgetsBindingObserver
   }
 
   void _shiftDay(int delta) {
-    final next = (_day ?? _today).add(Duration(days: delta));
+    final next = addDays(_day ?? _today, delta);
     setState(() => _day = next.isBefore(_today) ? next : null);
     _load();
   }
@@ -99,7 +100,7 @@ class _NutritionTabState extends State<NutritionTab> with WidgetsBindingObserver
     final d = _day ?? _today;
     final short = DateFormat.MMMMd(locale).format(d);
     if (_day == null) return t.todayDate(short);
-    if (d == _today.subtract(const Duration(days: 1))) return t.yesterdayDate(short);
+    if (d == addDays(_today, -1)) return t.yesterdayDate(short);
     return DateFormat.MMMMEEEEd(locale).format(d);
   }
 

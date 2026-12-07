@@ -83,6 +83,7 @@
   "mealLogged": "Meal logged",
   "requiredField": "Required",
   "invalidNumber": "Please enter a number above 0",
+  "invalidWholeNumber": "Please enter a whole number of 1 or more",
   "foodDbTitle": "My foods",
   "foodDbInfo": "Your saved foods – including entries taken from the BLS and Open Food Facts.",
   "noOwnFoods": "No own foods yet.",

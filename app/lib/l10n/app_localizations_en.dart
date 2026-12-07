@@ -292,6 +292,9 @@ class AppLocalizationsEn extends AppLocalizations {
   String get invalidNumber => 'Please enter a number above 0';
 
   @override
+  String get invalidWholeNumber => 'Please enter a whole number of 1 or more';
+
+  @override
   String get foodDbTitle => 'My foods';
 
   @override

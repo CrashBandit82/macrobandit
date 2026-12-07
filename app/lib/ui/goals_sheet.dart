@@ -32,6 +32,13 @@ class _GoalsSheetState extends State<GoalsSheet> {
     super.dispose();
   }
 
+  /// Goals are stored as whole numbers: "0,4" would become 0.
+  String? _wholeNumber(String? v) {
+    final error = positiveNumber(context)(v);
+    if (error != null) return error;
+    return parseNum(v!)!.round() < 1 ? context.t.invalidWholeNumber : null;
+  }
+
   Future<void> _save() async {
     if (!_form.currentState!.validate()) return;
     final v = _ctrls.map((c) => parseNum(c.text)!.round()).toList();
@@ -71,7 +78,7 @@ class _GoalsSheetState extends State<GoalsSheet> {
               controller: _ctrls[0],
               decoration: InputDecoration(labelText: t.calorieGoalLabel),
               keyboardType: TextInputType.number,
-              validator: positiveNumber(context),
+              validator: _wholeNumber,
             ),
             const SizedBox(height: 12),
             // fields stack instead of a fixed-aspect grid, so large system fonts never clip
@@ -88,7 +95,7 @@ class _GoalsSheetState extends State<GoalsSheet> {
                         prefixIconConstraints: const BoxConstraints(minWidth: 30),
                       ),
                       keyboardType: TextInputType.number,
-                      validator: positiveNumber(context),
+                      validator: _wholeNumber,
                     ),
                   ),
               ],

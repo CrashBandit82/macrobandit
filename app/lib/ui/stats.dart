@@ -70,7 +70,8 @@ class _WeeklyCardState extends State<WeeklyCard> {
                         Positioned(
                           left: 0,
                           right: 0,
-                          bottom: 84 * (goal / maxKcal),
+                          // a goal of 0 (possible before 3.1.1): no 0 / 0
+                          bottom: maxKcal > 0 ? 84 * (goal / maxKcal) : 0,
                           child: Container(height: 1, color: c.border),
                         ),
                         Positioned.fill(

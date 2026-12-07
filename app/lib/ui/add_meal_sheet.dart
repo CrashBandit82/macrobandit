@@ -60,6 +60,7 @@ class _AddMealSheetState extends State<AddMealSheet> {
   var _onlineBusy = false;
   var _onlineError = false;
   var _searchSeq = 0;
+  var _searchText = '';
 
   // custom entry
   final _customForm = GlobalKey<FormState>();
@@ -91,6 +92,9 @@ class _AddMealSheetState extends State<AddMealSheet> {
   QuickEntry get _quick => QuickEntry.parse(_search.text);
 
   void _onSearchChanged() {
+    // the listener also fires when only the caret moves: keep the results
+    if (_search.text == _searchText) return;
+    _searchText = _search.text;
     _debounce?.cancel();
     _debounce = Timer(const Duration(milliseconds: 250), _runSearch);
     setState(() {

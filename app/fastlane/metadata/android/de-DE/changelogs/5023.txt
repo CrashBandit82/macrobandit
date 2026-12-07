@@ -1,0 +1,1 @@
+Fehlerbehebungen: Beim Zurückblättern wird der Sonntag der Zeitumstellung Ende März nicht mehr übersprungen. Ein Produkt aus der Online-Suche wird nicht mehr bei jeder Auswahl neu unter „Meine Lebensmittel“ gespeichert. Tagesziele müssen ganze Zahlen ab 1 sein („0,4“ wurde als 0 gespeichert). Die Online-Ergebnisse bleiben stehen, wenn man nur den Cursor im Suchfeld verschiebt.

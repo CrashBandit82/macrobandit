@@ -201,6 +201,7 @@
   "mealLogged": "Mahlzeit eingetragen",
   "requiredField": "Pflichtfeld",
   "invalidNumber": "Bitte eine Zahl über 0 eingeben",
+  "invalidWholeNumber": "Bitte eine ganze Zahl ab 1 eingeben",
   "foodDbTitle": "Meine Lebensmittel",
   "foodDbInfo": "Deine gespeicherten Lebensmittel – auch übernommene BLS- und Open-Food-Facts-Einträge.",
   "noOwnFoods": "Noch keine eigenen Lebensmittel.",
