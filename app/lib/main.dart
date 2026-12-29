@@ -14,6 +14,14 @@ void main() {
   runApp(SessionScope(session: session, child: const MacroBanditApp()));
 }
 
+/// German if the primary system language is German, English for every other
+/// language. Flutter's default would also look at the languages further down
+/// the list and fall back to the first supported locale (German).
+Locale resolveLocale(List<Locale>? locales) =>
+    locales != null && locales.isNotEmpty && locales.first.languageCode == 'de'
+    ? const Locale('de')
+    : const Locale('en');
+
 class MacroBanditApp extends StatelessWidget {
   const MacroBanditApp({super.key});
 
@@ -33,6 +41,7 @@ class MacroBanditApp extends StatelessWidget {
         GlobalCupertinoLocalizations.delegate,
       ],
       supportedLocales: AppLocalizations.supportedLocales,
+      localeListResolutionCallback: (locales, _) => resolveLocale(locales),
       // status/navigation bar icons follow the theme on screens without an app bar
       builder: (context, child) {
         final p = context.c;
