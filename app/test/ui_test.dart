@@ -42,14 +42,17 @@ class _TestSession extends Session {
 
 void main() {
   late Api api;
+  final searches = <Uri>[];
 
   setUp(() {
+    searches.clear();
     api = Api(
       prepare(sqlite3.openInMemory()),
       filesDir: '',
       loadBls: () => File('assets/bls.tsv').readAsString(),
       client: MockClient((req) async {
         if (req.url.host != 'search.openfoodfacts.org') return http.Response('{"status": 0}', 404);
+        searches.add(req.url);
         return http.Response(
           jsonEncode({
             'hits': [
@@ -67,20 +70,21 @@ void main() {
     );
   });
 
-  Future<void> pumpApp(WidgetTester tester, Widget home) => tester.runAsync(() async {
-    await tester.pumpWidget(
-      SessionScope(
-        session: _TestSession(api, await api.me()),
-        child: MaterialApp(
-          locale: const Locale('de'),
-          localizationsDelegates: AppLocalizations.localizationsDelegates,
-          supportedLocales: AppLocalizations.supportedLocales,
-          theme: buildTheme(Brightness.light),
-          home: home,
-        ),
-      ),
-    );
-  });
+  Future<void> pumpApp(WidgetTester tester, Widget home, {Locale locale = const Locale('de')}) =>
+      tester.runAsync(() async {
+        await tester.pumpWidget(
+          SessionScope(
+            session: _TestSession(api, await api.me()),
+            child: MaterialApp(
+              locale: locale,
+              localizationsDelegates: AppLocalizations.localizationsDelegates,
+              supportedLocales: AppLocalizations.supportedLocales,
+              theme: buildTheme(Brightness.light),
+              home: home,
+            ),
+          ),
+        );
+      });
 
   // Regression: "0,4" passed the check and was stored as a goal of 0.
   testWidgets('goals below 1 after rounding are refused', (tester) async {
@@ -131,4 +135,21 @@ void main() {
 
     expect(find.text('Testskyr'), findsOneWidget);
   });
+
+  // Regression: the online search was always German.
+  for (final lang in ['de', 'en']) {
+    testWidgets('online search in the app language: $lang', (tester) async {
+      await pumpApp(tester, const Scaffold(body: AddMealSheet()), locale: Locale(lang));
+      await tester.pump();
+      await tester.enterText(find.byType(TextField).first, 'Skyr');
+      await tester.pump(const Duration(milliseconds: 300));
+      await tester.tap(find.byIcon(Icons.public));
+      await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 100)));
+      await tester.pump();
+
+      expect(find.text('Testskyr'), findsOneWidget);
+      expect(searches.single.queryParameters['langs'], lang);
+      expect(searches.single.queryParameters['fields'], contains('product_name_$lang'));
+    });
+  }
 }

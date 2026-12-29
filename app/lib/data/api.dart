@@ -347,26 +347,25 @@ class Api {
   /// Diary entries keep their values; template items with this food go.
   Future<void> deleteFood(int id) async => _db.execute('DELETE FROM foods WHERE id = ?', [id]);
 
-  /// Own food with that barcode, or an unsaved Open Food Facts product (id 0).
-  Future<Food> barcode(String code) async {
+  /// Own food with that barcode, or an unsaved Open Food Facts product (id 0)
+  /// with its name in [lang] (language code of the app) if there is one.
+  Future<Food> barcode(String code, {required String lang}) async {
     if (!RegExp(r'^\d{6,20}$').hasMatch(code)) throw ApiException(400, null);
     final own = _db.select('SELECT * FROM foods WHERE barcode = ? ORDER BY id DESC LIMIT 1', [code]);
     if (own.isNotEmpty) return _foodRow(own.first);
     final json = await _getJson(
       Uri.https('world.openfoodfacts.org', '/api/v2/product/$code.json', {
-        'fields': 'product_name,product_name_de,brands,nutriments',
+        'fields': 'product_name,product_name_$lang,brands,nutriments',
       }),
       notFoundOk: true,
     );
     if (json == null || json['status'] != 1) throw ApiException(404, null);
     final p = json['product'] as Map<String, dynamic>;
     final n = (p['nutriments'] as Map<String, dynamic>?) ?? const {};
-    final name = ((p['product_name_de'] as String?)?.trim().isNotEmpty ?? false)
-        ? p['product_name_de'] as String
-        : (p['product_name'] as String?) ?? '';
+    final name = _productName(p, lang);
     return Food(
       id: 0,
-      name: name.trim().isEmpty ? code : name.trim(),
+      name: name.isEmpty ? code : name,
       brand: _firstBrand(p['brands']),
       kcal: _num(n['energy-kcal_100g']),
       protein: _num(n['proteins_100g']),
@@ -395,27 +394,26 @@ class Api {
     return createFood(ref.toCreateJson()..['brand'] = Bls.source);
   }
 
-  /// Text search at Open Food Facts (brand products). Only on request and
-  /// cached for an hour: OFF allows few searches per minute.
-  Future<List<RefFood>> onlineFoods(String q) async {
-    final key = q.trim().toLowerCase();
+  /// Text search at Open Food Facts (brand products) in [lang], the language
+  /// code of the app. Only on request and cached for an hour: OFF allows few
+  /// searches per minute.
+  Future<List<RefFood>> onlineFoods(String q, {required String lang}) async {
+    final key = '$lang:${q.trim().toLowerCase()}';
     final cached = _offCache[key];
     if (cached != null && DateTime.now().difference(cached.$1) < const Duration(hours: 1)) return cached.$2;
     final json = await _getJson(
       Uri.https('search.openfoodfacts.org', '/search', {
         'q': q,
         'page_size': '25',
-        'langs': 'de',
-        'fields': 'code,product_name,product_name_de,brands,nutriments',
+        'langs': lang,
+        'fields': 'code,product_name,product_name_$lang,brands,nutriments',
       }),
     );
     final result = <RefFood>[];
     for (final p in ((json?['hits'] as List<dynamic>?) ?? const []).cast<Map<String, dynamic>>()) {
       final n = (p['nutriments'] as Map<String, dynamic>?) ?? const {};
       final kcal = _num(n['energy-kcal_100g']);
-      final name = ((p['product_name_de'] as String?)?.trim().isNotEmpty ?? false)
-          ? (p['product_name_de'] as String).trim()
-          : ((p['product_name'] as String?) ?? '').trim();
+      final name = _productName(p, lang);
       final code = '${p['code'] ?? ''}';
       // without kcal or barcode not usable
       if (name.isEmpty || kcal == null || !RegExp(r'^\d+$').hasMatch(code)) continue;
@@ -436,6 +434,12 @@ class Api {
     }
     _offCache[key] = (DateTime.now(), result);
     return result;
+  }
+
+  /// Name in [lang], otherwise the one in the main language of the product.
+  static String _productName(Map<String, dynamic> p, String lang) {
+    final name = ((p['product_name_$lang'] as String?) ?? '').trim();
+    return name.isNotEmpty ? name : ((p['product_name'] as String?) ?? '').trim();
   }
 
   static double? _num(Object? v) {

@@ -116,7 +116,7 @@ class _NutritionTabState extends State<NutritionTab> with WidgetsBindingObserver
     final code = await Navigator.push<String>(context, MaterialPageRoute(builder: (_) => const ScanScreen()));
     if (code == null || !mounted) return;
     try {
-      final food = await context.api.barcode(code);
+      final food = await context.api.barcode(code, lang: context.t.localeName);
       if (!mounted) return;
       await _openAddMeal(pick: food.id == 0 ? Pick.offProduct(food, code, scanned: true) : Pick.own(food));
     } on ApiException catch (e) {

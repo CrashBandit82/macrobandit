@@ -212,17 +212,66 @@ void main() {
   });
 
   test('barcode: Open Food Facts, then own saved food', () async {
-    final off = await api.barcode('4000000000001');
+    final off = await api.barcode('4000000000001', lang: 'de');
     expect(off.id, 0);
     expect(off.name, 'Testmüsli');
     expect(off.brand, 'Bandit');
     expect(off.protein, 9.5);
     final saved = await api.saveBarcodeFood('4000000000001', off.toCreateJson());
     requests.clear();
-    expect((await api.barcode('4000000000001')).id, saved.id);
+    expect((await api.barcode('4000000000001', lang: 'de')).id, saved.id);
     expect(requests, isEmpty);
-    expect(() => api.barcode('4000000000002'), throwsA(isA<ApiException>().having((e) => e.status, 'status', 404)));
-    expect(() => api.barcode('abc'), throwsA(isA<ApiException>()));
+    expect(
+      () => api.barcode('4000000000002', lang: 'de'),
+      throwsA(isA<ApiException>().having((e) => e.status, 'status', 404)),
+    );
+    expect(() => api.barcode('abc', lang: 'de'), throwsA(isA<ApiException>()));
+  });
+
+  // Regression: names and online search were German in the English app too.
+  test('Open Food Facts follows the app language', () async {
+    final searches = <Uri>[];
+    final off = Api(
+      prepare(sqlite3.openInMemory()),
+      filesDir: dir.path,
+      loadBls: () async => '',
+      client: MockClient((req) async {
+        const nutriments = {'energy-kcal_100g': 370};
+        const names = {'product_name': 'Avena', 'product_name_de': 'Haferflocken', 'product_name_en': 'Oatmeal'};
+        // like the real API: only the requested fields
+        Map<String, dynamic> pick(Map<String, dynamic> p) => {
+          for (final f in req.url.queryParameters['fields']!.split(',')) f: ?p[f],
+        };
+        final Object body;
+        if (req.url.host == 'search.openfoodfacts.org') {
+          searches.add(req.url);
+          body = {
+            'hits': [
+              pick({...names, 'code': '1', 'nutriments': nutriments}),
+              pick({'product_name': 'Only', 'product_name_en': ' ', 'code': '2', 'nutriments': nutriments}),
+            ],
+          };
+        } else {
+          final empty = req.url.path.endsWith('/4000000000002.json');
+          body = {
+            'status': 1,
+            'product': pick({...names, if (empty) 'product_name_en': '', 'nutriments': nutriments}),
+          };
+        }
+        return http.Response(jsonEncode(body), 200, headers: {'content-type': 'application/json; charset=utf-8'});
+      }),
+    );
+
+    expect((await off.barcode('4000000000001', lang: 'de')).name, 'Haferflocken');
+    expect((await off.barcode('4000000000001', lang: 'en')).name, 'Oatmeal');
+    expect((await off.barcode('4000000000002', lang: 'en')).name, 'Avena');
+
+    // same term in both languages: no hits of the other language from the cache
+    for (var i = 0; i < 2; i++) {
+      expect((await off.onlineFoods('oat', lang: 'de')).map((f) => f.name), ['Haferflocken', 'Only']);
+      expect((await off.onlineFoods('oat', lang: 'en')).map((f) => f.name), ['Oatmeal', 'Only']);
+    }
+    expect(searches.map((u) => u.queryParameters['langs']), ['de', 'en']);
   });
 
   test('product from the online search picked twice: one own food', () async {

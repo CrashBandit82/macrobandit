@@ -129,7 +129,7 @@ class _AddMealSheetState extends State<AddMealSheet> {
       _onlineError = false;
     });
     try {
-      final r = await context.api.onlineFoods(term);
+      final r = await context.api.onlineFoods(term, lang: context.t.localeName);
       if (mounted) setState(() => _online = r);
     } on Object {
       if (mounted) {
