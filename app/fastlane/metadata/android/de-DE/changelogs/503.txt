@@ -1,0 +1,1 @@
+Bei jeder Systemsprache außer Deutsch zeigt die App jetzt Englisch; bisher erschien bei anderen Sprachen Deutsch. Online-Suche und Barcode-Scan verwenden die Sprache der App, auf Englisch gibt es dadurch deutlich mehr Treffer. Marken aus der Online-Suche stehen ohne den Zusatz „xx:“ da; schon gespeicherte Lebensmittel bleiben unverändert.

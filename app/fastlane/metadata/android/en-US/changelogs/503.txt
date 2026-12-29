@@ -1,0 +1,1 @@
+The app is now in English for every system language except German; other languages used to get German. The online search and the barcode scan use the language of the app, so there are many more results in English. Brands from the online search no longer start with "xx:"; foods you saved earlier stay as they are.
