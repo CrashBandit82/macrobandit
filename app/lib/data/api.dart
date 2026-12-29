@@ -447,8 +447,12 @@ class Api {
     return d == null ? null : _round(d, 2);
   }
 
+  /// The search returns brands with a language prefix ("xx:Just Spices").
+  static final _langPrefix = RegExp(r'^[a-z]{2}:');
+
   static String? _firstBrand(Object? brands) {
-    final b = (brands is List ? (brands.isEmpty ? '' : '${brands.first}') : '${brands ?? ''}').split(',').first.trim();
+    final first = (brands is List ? (brands.isEmpty ? '' : '${brands.first}') : '${brands ?? ''}').split(',').first;
+    final b = first.trim().replaceFirst(_langPrefix, '').trim();
     return b.isEmpty ? null : b;
   }
 

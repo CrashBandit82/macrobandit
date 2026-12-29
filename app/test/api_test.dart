@@ -274,6 +274,54 @@ void main() {
     expect(searches.map((u) => u.queryParameters['langs']), ['de', 'en']);
   });
 
+  // Regression: brands were shown and saved as "xx:Just Spices".
+  test('brands from Open Food Facts without language prefix', () async {
+    const brands = <Object?, String?>{
+      ['xx:Just Spices']: 'Just Spices',
+      ['xx:Bay Valley Foods', 'xx:LLC']: 'Bay Valley Foods',
+      ['de:Ehrmann']: 'Ehrmann',
+      ['xx:']: null,
+      <String>[]: null,
+      null: null,
+      // only a prefix at the start, two small letters and a colon
+      ['xx:Re:Fuel']: 'Re:Fuel',
+      ['Re:Fuel']: 'Re:Fuel',
+      ['bio:Hof']: 'bio:Hof',
+      ['Brand xx:Y']: 'Brand xx:Y',
+      // the barcode lookup returns a text
+      'xx:Just Spices, Andere': 'Just Spices',
+      'H. & J. Brüggen KG': 'H. & J. Brüggen KG',
+    };
+    for (final MapEntry(key: raw, value: expected) in brands.entries) {
+      final product = {
+        'code': '4000000000001',
+        'product_name': 'Test',
+        'brands': raw,
+        'nutriments': {'energy-kcal_100g': 100},
+      };
+      final off = Api(
+        prepare(sqlite3.openInMemory()),
+        filesDir: dir.path,
+        loadBls: () async => '',
+        client: MockClient(
+          (_) async => http.Response(
+            jsonEncode({
+              'hits': [product],
+              'status': 1,
+              'product': product,
+            }),
+            200,
+            headers: {'content-type': 'application/json; charset=utf-8'},
+          ),
+        ),
+      );
+      final hit = (await off.onlineFoods('test', lang: 'de')).single;
+      expect(hit.brand, expected, reason: 'search: $raw');
+      expect((await off.barcode('4000000000001', lang: 'de')).brand, expected, reason: 'barcode: $raw');
+      expect((await off.saveBarcodeFood(hit.code, hit.toCreateJson())).brand, expected, reason: 'saved: $raw');
+    }
+  });
+
   test('product from the online search picked twice: one own food', () async {
     final data = {'name': 'Skyr', 'calories_per_100g': 63};
     final first = await api.saveBarcodeFood('4000000000009', data);
